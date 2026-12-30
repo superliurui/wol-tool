@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WOL 网络唤醒工具</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      color: #fff;
+      padding: 24px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .header p {
+      font-size: 13px;
+      opacity: 0.9;
+    }
+    .content {
+      padding: 24px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+    .input-row {
+      display: flex;
+      gap: 12px;
+    }
+    .input-row > div {
+      flex: 1;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      outline: none;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+    .mac-input {
+      font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Mono", monospace;
+      text-transform: uppercase;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #4f46e5;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+    .btn-primary:active {
+      background: #3730a3;
+    }
+    .btn-primary:disabled {
+      background: #a5b4fc;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .btn-secondary:hover {
+      background: #d1d5db;
+    }
+    .btn-danger {
+      background: #ef4444;
+      color: #fff;
+    }
+    .btn-danger:hover {
+      background: #dc2626;
+    }
+    .saved-list {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid #e5e7eb;
+    }
+    .saved-list h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 16px;
+    }
+    .device-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #f9fafb;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: background 0.2s;
+    }
+    .device-item:hover {
+      background: #f3f4f6;
+    }
+    .device-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .device-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: #111827;
+    }
+    .device-mac {
+      font-size: 12px;
+      color: #6b7280;
+      font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Mono", monospace;
+    }
+    .device-ip {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .device-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: #9ca3af;
+      font-size: 14px;
+    }
+    .status-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 1000;
+    }
+    .status-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .status-toast.success { background: #10b981; }
+    .status-toast.error { background: #ef4444; }
+    .status-toast.info { background: #4f46e5; }
+    .note-box {
+      margin-top: 24px;
+      padding: 16px;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #92400e;
+      line-height: 1.6;
+    }
+    .note-box strong { color: #b45309; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌐 WOL 网络唤醒工具</h1>
+      <p>通过魔术包唤醒局域网内的设备</p>
+    </div>
+    <div class="content">
+      <div class="form-group">
+        <label>设备名称</label>
+        <input type="text" id="nameInput" placeholder="例如：我的台式机、NAS、服务器" maxlength="30">
+      </div>
+
+      <div class="form-group">
+        <label>MAC 地址 <span style="color:#ef4444">*</span></label>
+        <input type="text" id="macInput" class="mac-input" placeholder="AA:BB:CC:DD:EE:FF 或 AA-BB-CC-DD-EE-FF" maxlength="17">
+        <div style="margin-top:6px; font-size:12px; color:#9ca3af;">
+          支持冒号、连字符分隔，自动格式化为大写
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>广播地址 / 目标 IP（可选）</label>
+        <div class="input-row">
+          <div>
+            <input type="text" id="ipInput" placeholder="192.168.1.255（留空使用默认广播）">
+          </div>
+          <div style="max-width: 100px;">
+            <input type="number" id="portInput" placeholder="端口" value="9" min="1" max="65535">
+          </div>
+        </div>
+        <div style="margin-top:6px; font-size:12px; color:#9ca3af;">
+          通常使用子网广播地址（如 192.168.1.255），端口默认 9 或 7
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" id="wakeBtn" onclick="sendWOL()">
+          📡 发送唤醒包
+        </button>
+        <button class="btn btn-secondary" id="saveBtn" onclick="saveDevice()">
+          💾 保存设备
+        </button>
+      </div>
+
+      <div class="saved-list">
+        <h3>已保存的设备</h3>
+        <div id="deviceList"></div>
+      </div>
+
+      <div class="note-box">
+        <strong>⚠️ 重要说明：</strong><br>
+        1. 浏览器无法直接发送 UDP 广播包，<strong>需要后端 API 配合</strong>。<br>
+        2. 请部署一个简单的后端服务（Node.js/Go/Python），接收 POST 请求并发送魔术包。<br>
+        3. 目标设备需开启 BIOS/网卡的 <strong>Wake on LAN</strong> 功能，并连接有线网络。<br>
+        4. 同一局域网内，或通过 VPN/路由器端口转发可跨网段唤醒。
+      </div>
+    </div>
+  </div>
+
+  <div class="status-toast" id="toast"></div>
+
+  <script>
+    // ========== 配置区域 ==========
+    // 修改为你的后端 API 地址（需支持 CORS）
+    const API_BASE = '/api/wol'; // 例如：'http://localhost:3000/api/wol' 或 '/api/wol'
+    // ================================
+
+    const STORAGE_KEY = 'wol_devices_v1';
+    const toast = document.getElementById('toast');
+    const macInput = document.getElementById('macInput');
+    const nameInput = document.getElementById('nameInput');
+    const ipInput = document.getElementById('ipInput');
+    const portInput = document.getElementById('portInput');
+    const wakeBtn = document.getElementById('wakeBtn');
+    const deviceList = document.getElementById('deviceList');
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      loadDevices();
+      renderDeviceList();
+    });
+
+    // MAC 地址格式化：自动大写、补全分隔符
+    macInput.addEventListener('input', (e) => {
+      let v = e.target.value.toUpperCase().replace(/[^A-F0-9]/g, '');
+      if (v.length > 12) v = v.slice(0, 12);
+      const parts = [];
+      for (let i = 0; i < v.length; i += 2) {
+        parts.push(v.slice(i, i + 2));
+      }
+      e.target.value = parts.join(':');
+    });
+
+    // 显示 Toast 提示
+    function showToast(msg, type = 'info') {
+      toast.textContent = msg;
+      toast.className = `status-toast ${type} show`;
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // 验证 MAC 地址
+    function validateMAC(mac) {
+      return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(mac);
+    }
+
+    // 从 localStorage 读取设备列表
+    function loadDevices() {
+      try {
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    // 保存设备列表到 localStorage
+    function saveDevices(devices) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(devices));
+    }
+
+    // 保存当前输入的设备
+    function saveDevice() {
+      const name = nameInput.value.trim() || '未命名设备';
+      const mac = macInput.value.trim().toUpperCase();
+      const ip = ipInput.value.trim();
+      const port = parseInt(portInput.value) || 9;
+
+      if (!validateMAC(mac)) {
+        showToast('请输入正确的 MAC 地址（如 AA:BB:CC:DD:EE:FF）', 'error');
+        return;
+      }
+
+      const devices = loadDevices();
+      // 去重：同 MAC 覆盖
+      const idx = devices.findIndex(d => d.mac === mac);
+      const device = { name, mac, ip, port, updatedAt: Date.now() };
+
+      if (idx >= 0) {
+        devices[idx] = device;
+        showToast(`已更新：${name}`, 'success');
+      } else {
+        devices.unshift(device);
+        showToast(`已保存：${name}`, 'success');
+      }
+
+      saveDevices(devices);
+      renderDeviceList();
+    }
+
+    // 渲染设备列表
+    function renderDeviceList() {
+      const devices = loadDevices();
+      if (devices.length === 0) {
+        deviceList.innerHTML = '<div class="empty-state">暂无保存的设备，填写上方表单并点击「保存设备」</div>';
+        return;
+      }
+
+      deviceList.innerHTML = devices.map((d, i) => `
+        <div class="device-item" data-mac="${d.mac}">
+          <div class="device-info">
+            <span class="device-name">${escapeHtml(d.name)}</span>
+            <span class="device-mac">${d.mac}</span>
+            ${d.ip ? `<span class="device-ip">${escapeHtml(d.ip)}:${d.port}</span>` : ''}
+          </div>
+          <div class="device-actions">
+            <button class="btn btn-primary btn-sm" onclick="fillForm('${d.mac}')">使用</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteDevice('${d.mac}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 填充表单
+    function fillForm(mac) {
+      const devices = loadDevices();
+      const d = devices.find(x => x.mac === mac);
+      if (d) {
+        nameInput.value = d.name;
+        macInput.value = d.mac;
+        ipInput.value = d.ip || '';
+        portInput.value = d.port || 9;
+        showToast(`已填入：${d.name}`, 'info');
+      }
+    }
+
+    // 删除设备
+    function deleteDevice(mac) {
+      if (!confirm('确定要删除这个设备吗？')) return;
+      let devices = loadDevices();
+      devices = devices.filter(d => d.mac !== mac);
+      saveDevices(devices);
+      renderDeviceList();
+      showToast('已删除', 'success');
+    }
+
+    // 发送 WOL 请求到后端
+    async function sendWOL() {
+      const mac = macInput.value.trim().toUpperCase();
+      const ip = ipInput.value.trim();
+      const port = parseInt(portInput.value) || 9;
+
+      if (!validateMAC(mac)) {
+        showToast('请输入正确的 MAC 地址', 'error');
+        return;
+      }
+
+      wakeBtn.disabled = true;
+      wakeBtn.textContent = '发送中...';
+
+      try {
+        const res = await fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mac, ip, port })
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok && data.success) {
+          showToast(`✅ 唤醒包已发送到 ${mac}`, 'success');
+        } else {
+          showToast(`❌ 发送失败：${data.message || res.statusText}`, 'error');
+        }
+      } catch (err) {
+        showToast(`❌ 网络错误：${err.message}`, 'error');
+      } finally {
+        wakeBtn.disabled = false;
+        wakeBtn.textContent = '📡 发送唤醒包';
+      }
+    }
+
+    // XSS 防护
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[c]);
+    }
+  </script>
+</body>
+</html>
